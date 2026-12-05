@@ -110,10 +110,28 @@
         return ok();
       case 'submit':
         if (s) { s.submitted = true; s.step = 6; s.last = now; }
-        d.sub[p.sid] = Object.assign({ t: now }, p); return ok();
+        d.sub[p.sid] = Object.assign({ t: now }, p);
+        d.fb = d.fb || {};
+        d.fb[p.sid] = { status: '확인 필요', text: '(체험 모드 예시: 실제로는 AI가 학생의 답을 읽고 작성해요.)\n\n## 편성표 조건\n체험 모드에서는 이 자리에 AI 피드백이 들어가요. 선생님은 이 글을 고친 뒤 공개할 수 있어요.\n\n## 상담 질문 답변\nQ. ' + (p.question || '') + '\nA. 체험 모드에서는 AI 답변이 만들어지지 않아요. 진학 상담 때 선생님께 꼭 여쭤보세요.', memo: '', tries: 1 };
+        return ok();
+      case 'feedback': {
+        const f = (d.fb || {})[p.sid];
+        if (!s || s.name !== p.name || !f) return { ok: true, status: 'none' };
+        return f.status === '공개' ? { ok: true, status: 'published', text: f.text } : { ok: true, status: 'pending' };
+      }
+      case 'fbget': case 'fbsave': case 'fbpublish': case 'fbregen': {
+        if (p.pw !== C.DEMO_PW) return { ok: false, error: '비밀번호가 맞지 않아요.' };
+        const f = (d.fb || {})[p.sid];
+        if (p.action === 'fbget') return { ok: true, fb: f || null };
+        if (!f) return { ok: false, error: '피드백이 없어요.' };
+        if (typeof p.text === 'string') f.text = p.text;
+        if (p.action === 'fbpublish') f.status = p.on ? '공개' : '확인 필요';
+        if (p.action === 'fbregen') f.status = '확인 필요';
+        return ok();
+      }
       case 'dash':
         if (p.pw !== C.DEMO_PW) return { ok: false, error: '비밀번호가 맞지 않아요.' };
-        return { ok: true, now, students: Object.values(d.st), events: d.ev.slice(-40) };
+        return { ok: true, now, students: Object.values(d.st).map(x => Object.assign({}, x, { fb: ((d.fb || {})[x.sid] || {}).status || '' })), events: d.ev.slice(-40) };
       case 'detail':
         if (p.pw !== C.DEMO_PW) return { ok: false, error: '비밀번호가 맞지 않아요.' };
         return { ok: true, data: d.sub[p.sid] || null };

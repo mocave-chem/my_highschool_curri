@@ -602,7 +602,34 @@
       plan = [1, 2, 3].map(g => `${g}학년 ${S.voc.road[g].join(', ')} → ${S.voc.memo[g]}`).join(' / ');
     }
     const raw = { track: S.track, school: sc.name, dept: d.name, career: S.career, gen: isGen() ? { typed: S.gen.typed, picks: S.gen.picks, keys: S.gen.keys } : null, voc: isGen() ? null : S.voc, ox: S.ox, question: S.question };
-    return { sid: S.sid, name: S.name, track: S.track, school: sc.name, dept: isGen() ? '' : d.name, career: S.career.trim(), sems, choices, plan, ox: S.ox, question: S.question.trim(), leaves: S.leaves, raw: JSON.stringify(raw) };
+    return { sid: S.sid, name: S.name, track: S.track, school: sc.name, dept: isGen() ? '' : d.name, career: S.career.trim(), sems, choices, plan, ox: S.ox, question: S.question.trim(), leaves: S.leaves, ctx: buildCtx(), raw: JSON.stringify(raw) };
+  }
+  /* AI 피드백용 편성표 정보 (이름·학번 없음) */
+  function buildCtx() {
+    const d = dept(), all = planSubs(), L = [];
+    const tot = SEMS.map((s, k) => `${s} ${all.reduce((a, x) => a + x.cr[k], 0)}`).join(', ');
+    if (isGen()) {
+      L.push('학교 지정 과목(학기: 과목 학점):');
+      SEMS.forEach((s, k) => L.push(`  ${s}: ${d.subs.filter(x => x.cr[k]).map(x => `${x.n}[${KL[x.k] || x.k}] ${x.cr[k]}`).join(', ')}`));
+      L.push('선택 그룹(학기, 고를 개수, 고른 과목 / 고르지 않은 과목):');
+      d.groups.forEach(g => {
+        const picks = S.gen.picks[g.id] || [], kd = l => { const o = g.options.find(o => o.label === l); return o ? `${l}[${KL[o.subs[0].k] || ''}]` : l; };
+        L.push(`  ${SEMS[g.sem]} ${g.label} ${g.pick}개: 고름=${picks.map(kd).join(', ')} / 안 고름=${g.options.map(o => o.label).filter(l => !picks.includes(l)).map(kd).join(', ')}`);
+      });
+      L.push('2028 수능 과목 포함 여부: ' + DATA.csat.map(n => `${n} ${all.some(x => C.norm(x.n) === C.norm(n)) ? '포함' : '미포함'}`).join(', '));
+      const closed = d.subs.concat(d.groups.flatMap(g => g.options.flatMap(o => o.subs))).filter(x => x.closed).map(x => x.n);
+      if (closed.length) L.push('편성표에서 개설 여부가 확정되지 않은 과목: ' + [...new Set(closed)].join(', '));
+    } else {
+      L.push('학과가 기르는 인력: ' + d.jobs.join(', '));
+      d.groups.forEach(g => { const i = S.voc.grp[g.id]; L.push(`선택군 ${g.label}${g.outside ? '(졸업학점 외)' : ''}: 고름=${i == null ? '-' : i < 0 ? '선택 안 함' : g.options[i].label} / 다른 선택지=${g.options.filter((o, j) => j !== i).map(o => o.label).join(', ')}`); });
+      [1, 2, 3].forEach(g => L.push(`${g}학년 전문교과: ${vocGradeSubs(g).map(x => `${x.n} ${x.cr[2 * g - 2] + x.cr[2 * g - 1]}학점`).join(', ')} / 학생이 고른 핵심=${S.voc.road[g].join(', ')}`));
+      const keys = [...new Set([1, 2, 3].flatMap(g => S.voc.road[g]))];
+      keys.forEach(n => { const u = (d.ncs || {})[n] || (CAT[C.norm(n)] || {}).areas; if (u && u.length) L.push(`  ${n} 능력단위: ${u.slice(0, 6).join(', ')}`); });
+      if (d.extra && d.extra.length) L.push('학교 밖·공동 교육과정 과목: ' + d.extra.map(x => x.n).join(', '));
+      const [g0, v0] = vocRatio(); L.push(`보통교과 ${g0}학점 : 전문교과 ${v0}학점`);
+    }
+    L.push('학기별 교과 학점: ' + tot);
+    return L.join('\n');
   }
   let submitting = false;
   async function doSubmit() {
@@ -619,13 +646,57 @@
     }
   }
 
+  /* ========== Step 6 AI 피드백 ========== */
+  let FBS = null; // {status:'loading'|'pending'|'published'|'none'|'demo'|'neterr', text}
+  async function loadFeedback() {
+    FBS = { status: 'loading' }; paintFb();
+    const r = await call('feedback', { sid: S.sid, name: S.name });
+    FBS = !r ? { status: 'neterr' } : !r.ok ? { status: 'neterr' } : r;
+    paintFb();
+  }
+  function paintFb() { const el = document.getElementById('fbbox'); if (el) el.innerHTML = fbHtml(); }
+  function parseFb(text) {
+    const out = { sum: '', secs: [], q: '', a: '' }; let cur = null;
+    String(text || '').replace(/\r/g, '').split('\n').forEach(line => {
+      const m = line.match(/^##\s*(.+)$/);
+      if (m) { cur = { t: m[1].trim(), b: [] }; out.secs.push(cur); return; }
+      if (cur) cur.b.push(line); else out.sum += (out.sum ? '\n' : '') + line;
+    });
+    out.secs.forEach(x => { x.b = x.b.join('\n').trim(); });
+    const qa = out.secs.find(x => /상담/.test(x.t));
+    if (qa) {
+      out.secs = out.secs.filter(x => x !== qa);
+      const mq = qa.b.match(/^Q\.\s*([\s\S]*?)(?:\n|$)/m), ma = qa.b.match(/^A\.\s*([\s\S]*)$/m);
+      out.q = mq ? mq[1].trim() : ''; out.a = ma ? ma[1].trim() : qa.b;
+    }
+    out.sum = out.sum.trim();
+    return out;
+  }
+  const para = t => esc(t).split(/\n+/).map(x => `<p>${x}</p>`).join('');
+  function fbHtml() {
+    const st = FBS ? FBS.status : 'loading';
+    const btn = '<button class="btn ghost sm noprint" data-act="fbload">피드백 확인</button>';
+    if (st === 'loading') return '<h2>AI 피드백</h2><p class="small">피드백을 확인하고 있어요…</p>';
+    if (st === 'demo') return '<h2>AI 피드백</h2><p>체험 모드에서는 AI 피드백이 만들어지지 않아요.</p>';
+    if (st === 'neterr') return `<h2>AI 피드백</h2><p>서버에 연결되지 않았어요. 인터넷 연결을 확인하고 다시 눌러 보세요.</p>${btn}`;
+    if (st !== 'published') return `<h2>AI 피드백</h2><p>AI가 만든 피드백을 <b>선생님이 확인하고 있어요.</b> 선생님이 공개하면 이 자리에 나타나요.</p><p class="small">잠시 뒤 새로고침하거나 아래 버튼을 눌러 보세요.</p>${btn}`;
+    const f = parseFb(FBS.text);
+    return `<h2>AI 피드백</h2><p class="small">AI가 만들고 선생님이 확인한 피드백이에요. 진학 상담 때 선생님과 함께 이야기해 보세요.</p>
+      ${f.sum ? `<div class="fb-sum">${para(f.sum)}</div>` : ''}
+      ${f.secs.map(x => `<section class="fb-sec"><h3>${esc(x.t)}</h3>${para(x.b)}</section>`).join('')}
+      ${f.a ? `<section class="fb-qa"><h3>상담 질문 답변</h3>${f.q ? `<p class="q">${esc(f.q)}</p>` : ''}${para(f.a)}</section>` : ''}
+      <div class="row noprint" style="margin-top:10px">${btn}</div>`;
+  }
+
   /* ========== Step 6 완료 · 가상 시간표 ========== */
   function r6() {
     const d = dept(), k = S.ttSem;
     const items = planSubs().filter(s => s.cr[k] > 0).map(s => ({ n: s.n, h: s.cr[k], area: areaOf(s) }));
     const tt = C.makeTimetable(items, d.cheche[k]);
     const sum = items.reduce((a, b) => a + b.h, 0);
-    return `<h1>제출했어요</h1><p class="lead">내가 설계한 과목으로 만든 <b>가상 체험용</b> 주간 시간표예요. 실제 시간표는 학교가 정해요.</p>
+    return `<h1>제출했어요</h1>
+    <div class="sheet fbcard" id="fbbox">${fbHtml()}</div>
+    <h2 style="margin-top:24px">가상 주간 시간표</h2><p class="lead" style="margin-top:4px">내가 설계한 과목으로 만든 <b>가상 체험용</b> 시간표예요. 실제 시간표는 학교가 정해요.</p>
     <div class="sheet"><div class="semtabs noprint" role="tablist">${SEMS.map((s, i) => `<button role="tab" class="${i === k ? 'cur' : ''}" data-act="tt" data-v="${i}" aria-selected="${i === k}">${s}</button>`).join('')}</div>
       <h2 style="margin:6px 0 2px">${esc(school().name)} ${SEMS[k]} 학기</h2>
       <p class="small">교과 ${sum}시간 + 창체 ${d.cheche[k]}시간 = 주 ${sum + d.cheche[k]}시간, 공강 ${tt.free}시간</p>
@@ -658,6 +729,7 @@
     ox: b => { S.ox[+b.dataset.i] = b.dataset.v; rerender(); },
     tt: b => { S.ttSem = +b.dataset.v; rerender(); },
     print: () => window.print(),
+    fbload: () => loadFeedback(),
     redo: () => { S.step = 0; rerender(); window.scrollTo(0, 0); }
   };
   app.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; ACT[b.dataset.act] && ACT[b.dataset.act](b, e); });
@@ -667,6 +739,7 @@
     renderHeader();
     app.innerHTML = [r0, r1, r2, r3, r4, r5, r6][S.step]();
     renderNav();
+    if (S.step === 6 && !FBS) loadFeedback();
   }
 
   /* ---------- 시작 ---------- */
