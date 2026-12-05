@@ -679,9 +679,14 @@
     if (st === 'loading') return '<h2>AI 피드백</h2><p class="small">피드백을 확인하고 있어요…</p>';
     if (st === 'demo') return '<h2>AI 피드백</h2><p>체험 모드에서는 AI 피드백이 만들어지지 않아요.</p>';
     if (st === 'neterr') return `<h2>AI 피드백</h2><p>서버에 연결되지 않았어요. 인터넷 연결을 확인하고 다시 눌러 보세요.</p>${btn}`;
-    if (st !== 'published') return `<h2>AI 피드백</h2><p>AI가 만든 피드백을 <b>선생님이 확인하고 있어요.</b> 선생님이 공개하면 이 자리에 나타나요.</p><p class="small">잠시 뒤 새로고침하거나 아래 버튼을 눌러 보세요.</p>${btn}`;
+    if (st !== 'published') {
+      const sg = FBS.stage;
+      if (sg === 'hidden') return `<h2>AI 피드백</h2><p>선생님이 피드백을 다시 확인하고 있어요.</p><p class="small">잠시 뒤 새로고침하거나 아래 버튼을 눌러 보세요.</p>${btn}`;
+      if (sg === 'error') return `<h2>AI 피드백</h2><p>피드백을 만드는 중에 문제가 생겼어요. 선생님께 알려 주세요.</p>${btn}`;
+      return `<h2>AI 피드백</h2><p><b>AI가 피드백을 만들고 있어요.</b> 보통 1~2분 걸려요.</p><p class="small">잠시 뒤 새로고침하거나 아래 버튼을 눌러 보세요.</p>${btn}`;
+    }
     const f = parseFb(FBS.text);
-    return `<h2>AI 피드백</h2><p class="small">AI가 만들고 선생님이 확인한 피드백이에요. 진학 상담 때 선생님과 함께 이야기해 보세요.</p>
+    return `<h2>AI 피드백</h2><p class="small">AI가 만든 피드백이에요. 틀린 내용이 있을 수 있으니 진학 상담 때 선생님과 함께 확인해 보세요.</p>
       ${f.sum ? `<div class="fb-sum">${para(f.sum)}</div>` : ''}
       ${f.secs.map(x => `<section class="fb-sec"><h3>${esc(x.t)}</h3>${para(x.b)}</section>`).join('')}
       ${f.a ? `<section class="fb-qa"><h3>상담 질문 답변</h3>${f.q ? `<p class="q">${esc(f.q)}</p>` : ''}${para(f.a)}</section>` : ''}

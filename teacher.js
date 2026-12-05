@@ -67,7 +67,7 @@
   }
   function fbPill(f) {
     if (!f) return '<span class="small">-</span>';
-    const m = { '대기': ['작성 대기', 'off'], '작성 중': ['작성 중', 'off'], '확인 필요': ['확인 필요', 'warn'], '공개': ['공개', 'done'], '오류': ['오류', 'p-lock'] }[f] || [f, ''];
+    const m = { '대기': ['작성 대기', 'off'], '작성 중': ['작성 중', 'off'], '확인 필요': ['비공개', 'warn'], '공개': ['공개', 'done'], '오류': ['오류', 'p-lock'] }[f] || [f, ''];
     return `<span class="pill ${m[1]}">${m[0]}</span>`;
   }
   const isToday = iso => { const d = new Date(iso), n = new Date(); return d.toDateString() === n.toDateString(); };
@@ -94,10 +94,10 @@
         <div class="tile"><b>${nSub}</b><span>제출 완료</span></div>
         <div class="tile ${nLock ? 'red' : ''}"><b>${nLock}</b><span>잠긴 학생</span></div>
         <div class="tile ${nLeft ? 'red' : ''}"><b>${nLeft}</b><span>화면 이탈 경험</span></div>
-        <div class="tile ${nFb ? 'yel' : ''}"><b>${nFb}</b><span>피드백 확인 필요</span></div></div>
+        <div class="tile ${nFb ? 'yel' : ''}"><b>${nFb}</b><span>피드백 오류·비공개</span></div></div>
       <div class="row" style="margin-top:12px">
         <div class="filters" role="group" aria-label="반"><button class="chip ${!F.cls ? 'on' : ''}" data-f="cls" data-v="">전체 반</button>${classes.map(c => `<button class="chip ${F.cls === c ? 'on' : ''}" data-f="cls" data-v="${esc(c)}">${+c}반</button>`).join('')}</div>
-        <div class="filters" role="group" aria-label="보기"><button class="chip ${!F.only ? 'on' : ''}" data-f="only" data-v="">모두</button><button class="chip ${F.only === 'left' ? 'on' : ''}" data-f="only" data-v="left">이탈 학생</button><button class="chip ${F.only === 'lock' ? 'on' : ''}" data-f="only" data-v="lock">잠긴 학생</button><button class="chip ${F.only === 'notyet' ? 'on' : ''}" data-f="only" data-v="notyet">미제출</button><button class="chip ${F.only === 'fb' ? 'on' : ''}" data-f="only" data-v="fb">피드백 확인 필요</button></div>
+        <div class="filters" role="group" aria-label="보기"><button class="chip ${!F.only ? 'on' : ''}" data-f="only" data-v="">모두</button><button class="chip ${F.only === 'left' ? 'on' : ''}" data-f="only" data-v="left">이탈 학생</button><button class="chip ${F.only === 'lock' ? 'on' : ''}" data-f="only" data-v="lock">잠긴 학생</button><button class="chip ${F.only === 'notyet' ? 'on' : ''}" data-f="only" data-v="notyet">미제출</button><button class="chip ${F.only === 'fb' ? 'on' : ''}" data-f="only" data-v="fb">피드백 오류·비공개</button></div>
         <button class="toggle ${F.today ? 'on' : ''}" id="today" aria-pressed="${F.today}"><span class="sw" aria-hidden="true"></span>오늘 접속만</button>
         <input id="q" class="inp" style="max-width:180px;padding:6px 10px" placeholder="학번·이름 찾기" value="${esc(F.q)}"></div>
       <div class="layout"><div style="overflow:auto"><table class="st"><thead><tr><th>학번</th><th>이름</th><th>희망 학교</th><th>진행</th><th>이탈</th><th>마지막 이탈</th><th>상태</th><th>AI 피드백</th><th></th></tr></thead><tbody>
@@ -157,7 +157,7 @@
     return `<div class="row" style="justify-content:space-between"><h3>AI 피드백 ${fbPill(f.status)}</h3>${f.pub ? `<span class="small">공개 ${esc(C.fmtTime(f.pub))}</span>` : ''}</div>
       ${f.memo ? `<p class="err">${esc(f.memo)}</p>` : ''}
       ${wait ? '<p class="small">AI가 피드백을 만들고 있어요. 1~2분 뒤 학생 줄을 다시 눌러 보세요.</p>' : ''}
-      ${!wait ? `<p class="small">학생에게 보일 글이에요. ‘## 제목’ 줄은 항목 제목, ‘Q.’·‘A.’ 줄은 상담 질문과 답이에요. 고친 뒤 공개하세요.</p>
+      ${!wait ? `<p class="small">${pub ? '학생에게 이미 보이는 글이에요. 고친 뒤 [고친 내용 저장]을 누르면 학생 화면에도 반영돼요.' : '학생에게 아직 보이지 않는 글이에요.'} ‘## 제목’ 줄은 항목 제목, ‘Q.’·‘A.’ 줄은 상담 질문과 답이에요.</p>
       <textarea id="fbtext" class="inp" style="min-height:260px;font-size:15px">${esc(f.text)}</textarea>
       <div class="acts" style="justify-content:flex-start">
         ${pub ? '<button class="btn ghost sm" data-fb="unpub">공개 취소</button><button class="btn sm" data-fb="save">고친 내용 저장</button>' : '<button class="btn sm" data-fb="pub">저장하고 공개</button><button class="btn ghost sm" data-fb="save">저장만</button>'}
@@ -178,7 +178,7 @@
     if (kind === 'pub') curFb.pub = new Date().toISOString();
     if (kind === 'regen') curFb.text = '';
     paintFbEdit();
-    const m = msg(); if (m) m.textContent = { save: '저장했어요.', pub: '공개했어요. 학생이 새로고침하면 보여요.', unpub: '공개를 취소했어요.', regen: 'AI에게 다시 요청했어요. 1~2분 걸려요.' }[kind];
+    const m = msg(); if (m) m.textContent = { save: '저장했어요.', pub: '공개했어요. 학생이 새로고침하면 보여요.', unpub: '공개를 취소했어요.', regen: 'AI에게 다시 요청했어요. 1~2분 뒤 새 글이 학생에게 바로 공개돼요.' }[kind];
     load(false);
   }
   let regenArmed = 0;

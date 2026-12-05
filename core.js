@@ -112,12 +112,12 @@
         if (s) { s.submitted = true; s.step = 6; s.last = now; }
         d.sub[p.sid] = Object.assign({ t: now }, p);
         d.fb = d.fb || {};
-        d.fb[p.sid] = { status: '확인 필요', text: '(체험 모드 예시: 실제로는 AI가 학생의 답을 읽고 작성해요.)\n\n## 편성표 조건\n체험 모드에서는 이 자리에 AI 피드백이 들어가요. 선생님은 이 글을 고친 뒤 공개할 수 있어요.\n\n## 상담 질문 답변\nQ. ' + (p.question || '') + '\nA. 체험 모드에서는 AI 답변이 만들어지지 않아요. 진학 상담 때 선생님께 꼭 여쭤보세요.', memo: '', tries: 1 };
+        d.fb[p.sid] = { status: '공개', text: '(체험 모드 예시: 실제로는 AI가 학생의 답을 읽고 작성해요.)\n\n## 편성표 조건\n체험 모드에서는 이 자리에 AI 피드백이 들어가요. 선생님은 교사 화면에서 이 글을 고치거나 공개를 취소할 수 있어요.\n\n## 상담 질문 답변\nQ. ' + (p.question || '') + '\nA. 체험 모드에서는 AI 답변이 만들어지지 않아요. 진학 상담 때 선생님께 꼭 여쭤보세요.', memo: '', tries: 1 };
         return ok();
       case 'feedback': {
         const f = (d.fb || {})[p.sid];
         if (!s || s.name !== p.name || !f) return { ok: true, status: 'none' };
-        return f.status === '공개' ? { ok: true, status: 'published', text: f.text } : { ok: true, status: 'pending' };
+        return f.status === '공개' ? { ok: true, status: 'published', text: f.text } : { ok: true, status: 'pending', stage: f.status === '확인 필요' ? 'hidden' : 'making' };
       }
       case 'fbget': case 'fbsave': case 'fbpublish': case 'fbregen': {
         if (p.pw !== C.DEMO_PW) return { ok: false, error: '비밀번호가 맞지 않아요.' };

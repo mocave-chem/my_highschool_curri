@@ -9,7 +9,7 @@
  * 7) 받은 웹 앱 URL(…/exec)을 config.js 의 API_URL 에 붙여 넣습니다.
  * 시트(현황, 이탈기록, 제출답안, 피드백)는 처음 요청이 올 때 자동으로 만들어집니다.
  */
-const TEACHER_PASSWORD = '여기에_비밀번호를_바꾸세요';
+const TEACHER_PASSWORD = '4832';
 const LOCK_AFTER = 2; // 이 횟수부터 잠금 (1회는 경고)
 
 // AI 설정: 앞의 모델이 안 되면 다음 모델로 자동 전환합니다.
@@ -17,6 +17,7 @@ const GEMINI_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash'];
 const AI_PER_RUN = 8;        // 1분 실행마다 최대 처리 인원
 const AI_GAP_MS = 4000;      // 요청 사이 간격 (무료 등급 분당 한도 보호)
 const AI_MAX_TRY = 3;        // 오류 시 재시도 횟수
+const AUTO_PUBLISH = true;   // true: AI가 만들면 바로 학생에게 공개 / false: 교사가 [공개]를 눌러야 보임
 
 const SH = {
   st: ['현황', ['학번', '이름', '트랙', '학교', '학과', '단계', '이탈횟수', '마지막이탈', '잠금', '제출', '최초접속', '마지막응답']],
@@ -150,7 +151,7 @@ function handle(p) {
       if (String(o.name) !== String(p.name || '')) return { ok: true, status: 'none' };
       const f = fbRow(sid); if (!f) return { ok: true, status: 'none' };
       if (f.status === ST.pub) return { ok: true, status: 'published', text: f.text, pub: f.pub };
-      return { ok: true, status: 'pending' };
+      return { ok: true, status: 'pending', stage: f.status === ST.err ? 'error' : f.status === ST.done ? 'hidden' : 'making' };
     }
     case 'dash': {
       if (!pwOk()) return { ok: false, error: '비밀번호가 맞지 않아요.' };
@@ -233,7 +234,7 @@ function processQueue() {
     try {
       const fb = sheet('fb'), r = findRow(fb, job.sid);
       if (r && fb.getRange(r, FB.status).getValue() === ST.run) {
-        if (result.ok) fb.getRange(r, FB.status, 1, 6).setValues([[ST.done, result.text, new Date(), '', job.tries + 1, '']]);
+        if (result.ok) fb.getRange(r, FB.status, 1, 6).setValues([[AUTO_PUBLISH ? ST.pub : ST.done, result.text, new Date(), AUTO_PUBLISH ? new Date() : '', job.tries + 1, '']]);
         else if (result.rate) fb.getRange(r, FB.status).setValue(ST.wait);
         else {
           const t = job.tries + 1;
