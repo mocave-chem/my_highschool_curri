@@ -682,6 +682,7 @@
     if (st !== 'published') {
       const sg = FBS.stage;
       if (sg === 'hidden') return `<h2>AI 피드백</h2><p>선생님이 피드백을 다시 확인하고 있어요.</p><p class="small">잠시 뒤 새로고침하거나 아래 버튼을 눌러 보세요.</p>${btn}`;
+      if (sg === 'busy') return `<h2>AI 피드백</h2><p><b>AI 서버가 붐벼서 조금 늦어지고 있어요.</b> 자동으로 다시 시도하고 있으니 기다려 주세요.</p><p class="small">몇 분 뒤 새로고침하거나 아래 버튼을 눌러 보세요.</p>${btn}`;
       if (sg === 'error') return `<h2>AI 피드백</h2><p>피드백을 만드는 중에 문제가 생겼어요. 선생님께 알려 주세요.</p>${btn}`;
       return `<h2>AI 피드백</h2><p><b>AI가 피드백을 만들고 있어요.</b> 보통 1~2분 걸려요.</p><p class="small">잠시 뒤 새로고침하거나 아래 버튼을 눌러 보세요.</p>${btn}`;
     }

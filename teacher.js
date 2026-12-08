@@ -67,7 +67,7 @@
   }
   function fbPill(f) {
     if (!f) return '<span class="small">-</span>';
-    const m = { '대기': ['작성 대기', 'off'], '작성 중': ['작성 중', 'off'], '확인 필요': ['비공개', 'warn'], '공개': ['공개', 'done'], '오류': ['오류', 'p-lock'] }[f] || [f, ''];
+    const m = { '대기': ['작성 대기', 'off'], '작성 중': ['작성 중', 'off'], '확인 필요': ['비공개', 'warn'], '공개': ['공개', 'done'], '오류': ['오류', 'p-lock'], '서버 혼잡': ['서버 혼잡', 'warn'] }[f] || [f, ''];
     return `<span class="pill ${m[1]}">${m[0]}</span>`;
   }
   const isToday = iso => { const d = new Date(iso), n = new Date(); return d.toDateString() === n.toDateString(); };
@@ -154,9 +154,9 @@
     if (!curFb) return '<p class="small">AI 피드백을 불러오는 중…</p>';
     const f = curFb, pub = f.status === '공개';
     const wait = f.status === '대기' || f.status === '작성 중';
-    return `<div class="row" style="justify-content:space-between"><h3>AI 피드백 ${fbPill(f.status)}</h3>${f.pub ? `<span class="small">공개 ${esc(C.fmtTime(f.pub))}</span>` : ''}</div>
-      ${f.memo ? `<p class="err">${esc(f.memo)}</p>` : ''}
-      ${wait ? '<p class="small">AI가 피드백을 만들고 있어요. 1~2분 뒤 학생 줄을 다시 눌러 보세요.</p>' : ''}
+    return `<div class="row" style="justify-content:space-between"><h3>AI 피드백 ${fbPill(wait && f.busy ? '서버 혼잡' : f.status)}</h3>${f.pub ? `<span class="small">공개 ${esc(C.fmtTime(f.pub))}</span>` : ''}</div>
+      ${f.memo && !(wait && f.busy) ? `<p class="err">${esc(f.memo)}</p>` : ''}
+      ${wait && f.busy ? `<p class="small" style="color:var(--warn)">Gemini 서버가 붐벼서 ${esc(C.fmtTime(f.busy).slice(0, 5))}부터 1분마다 자동으로 다시 시도하고 있어요. 30분 넘게 이어지면 ‘오류’로 바뀌어요.<br>${esc(f.memo)}</p>` : wait ? '<p class="small">AI가 피드백을 만들고 있어요. 1~2분 뒤 학생 줄을 다시 눌러 보세요.</p>' : ''}
       ${!wait ? `<p class="small">${pub ? '학생에게 이미 보이는 글이에요. 고친 뒤 [고친 내용 저장]을 누르면 학생 화면에도 반영돼요.' : '학생에게 아직 보이지 않는 글이에요.'} ‘## 제목’ 줄은 항목 제목, ‘Q.’·‘A.’ 줄은 상담 질문과 답이에요.</p>
       <textarea id="fbtext" class="inp" style="min-height:260px;font-size:15px">${esc(f.text)}</textarea>
       <div class="acts" style="justify-content:flex-start">
