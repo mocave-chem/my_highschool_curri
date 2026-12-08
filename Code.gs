@@ -9,7 +9,7 @@
  * 7) 받은 웹 앱 URL(…/exec)을 config.js 의 API_URL 에 붙여 넣습니다.
  * 시트(현황, 이탈기록, 제출답안, 피드백)는 처음 요청이 올 때 자동으로 만들어집니다.
  */
-const TEACHER_PASSWORD = '여기에_비밀번호를_바꾸세요';
+const TEACHER_PASSWORD = '4832';
 const LOCK_AFTER = 2; // 이 횟수부터 잠금 (1회는 경고)
 
 // AI 설정: 앞의 모델이 안 되면 다음 모델로 자동 전환합니다.
